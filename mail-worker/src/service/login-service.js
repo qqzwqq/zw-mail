@@ -237,6 +237,9 @@ const loginService = {
 			}
 		}
 
+		// Run the configured one-time admin email migration before looking up the login email.
+		await userService.migrateAdminEmail(c);
+
 		const userRow = await userService.selectByEmailIncludeDel(c, email);
 
 		if (!userRow) {
