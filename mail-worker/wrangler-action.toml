@@ -49,6 +49,7 @@ analysis_cache = "${ANALYSIS_CACHE}"
 #orm_log = false
 domain = "${DOMAIN}"
 admin = "${ADMIN}"
+admin_old_email = "${ADMIN_OLD_EMAIL}"
 password = "${PASSWORD}"
 jwt_secret = "${JWT_SECRET}"
 project_link = "${PROJECT_LINK}"
