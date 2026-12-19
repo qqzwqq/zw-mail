@@ -336,6 +336,75 @@ const userService = {
 			.run();
 	},
 
+	async migrateAdminEmail(c) {
+		const oldEmail = c.env.admin_old_email;
+		const newEmail = c.env.admin;
+
+		if (!oldEmail || !newEmail || oldEmail.toLowerCase() === newEmail.toLowerCase()) {
+			return;
+		}
+
+		const db = c.env.db;
+		const oldUser = await db.prepare(
+			"SELECT user_id FROM user WHERE email = ? COLLATE NOCASE"
+		).bind(oldEmail).first();
+		const newUser = await db.prepare(
+			"SELECT user_id FROM user WHERE email = ? COLLATE NOCASE"
+		).bind(newEmail).first();
+
+		// 已完成迁移时只验证新账号及其主邮箱账户仍属于同一用户。
+		if (!oldUser) {
+			if (!newUser) {
+				return; // 首次安装尚无旧管理员，允许 initAdmin 创建初始账号。
+			}
+			const migratedAccount = await db.prepare(
+				"SELECT account_id FROM account WHERE user_id = ? AND email = ? COLLATE NOCASE"
+			).bind(newUser.user_id, newEmail).first();
+			if (!migratedAccount) {
+				throw new Error("管理员邮箱迁移中止：目标邮箱已存在，但无法确认其主邮箱账户。");
+			}
+			return;
+		}
+
+		if (newUser && newUser.user_id !== oldUser.user_id) {
+			throw new Error("管理员邮箱迁移中止：目标邮箱已被另一个用户占用，未修改任何数据。");
+		}
+
+		const oldAccount = await db.prepare(
+			"SELECT account_id FROM account WHERE user_id = ? AND email = ? COLLATE NOCASE"
+		).bind(oldUser.user_id, oldEmail).first();
+		if (!oldAccount) {
+			throw new Error("管理员邮箱迁移中止：找不到旧管理员对应的主邮箱账户，未修改任何数据。");
+		}
+
+		const targetAccount = await db.prepare(
+			"SELECT user_id FROM account WHERE email = ? COLLATE NOCASE"
+		).bind(newEmail).first();
+		if (targetAccount && targetAccount.user_id !== oldUser.user_id) {
+			throw new Error("管理员邮箱迁移中止：目标邮箱已被另一个邮箱账户占用，未修改任何数据。");
+		}
+
+		// D1 batch 在单个事务中执行；保留 user_id、密码、角色及所有邮件关联。
+		await db.batch([
+			db.prepare(
+				"UPDATE user SET email = ? WHERE user_id = ? AND email = ? COLLATE NOCASE"
+			).bind(newEmail, oldUser.user_id, oldEmail),
+			db.prepare(
+				"UPDATE account SET email = ? WHERE user_id = ? AND email = ? COLLATE NOCASE"
+			).bind(newEmail, oldUser.user_id, oldEmail)
+		]);
+
+		const verifiedUser = await db.prepare(
+			"SELECT user_id FROM user WHERE user_id = ? AND email = ? COLLATE NOCASE"
+		).bind(oldUser.user_id, newEmail).first();
+		const verifiedAccount = await db.prepare(
+			"SELECT account_id FROM account WHERE user_id = ? AND email = ? COLLATE NOCASE"
+		).bind(oldUser.user_id, newEmail).first();
+		if (!verifiedUser || !verifiedAccount) {
+			throw new Error("管理员邮箱迁移校验失败，请检查 D1 数据库；不要重复创建管理员账号。");
+		}
+	},
+
 	async initAdmin(c) {
 		const email = c.env.admin;
 		const password = c.env.password;
