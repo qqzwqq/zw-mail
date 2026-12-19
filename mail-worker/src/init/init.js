@@ -16,6 +16,7 @@ const dbInit = {
 		await this.v3_4DB(c);
 		await this.v3_5DB(c);
 		await this.v3_6DB(c);
+		await userService.migrateAdminEmail(c);
 		await userService.initAdmin(c);
 	},
 
