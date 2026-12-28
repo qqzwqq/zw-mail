@@ -1,0 +1,42 @@
+name: Validate upstream sync (no deployment)
+
+on:
+  push:
+    branches:
+      - sync-upstream-main-20261228
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4.1.0
+        with:
+          version: 11
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install frontend dependencies
+        working-directory: mail-vue
+        run: pnpm install --frozen-lockfile
+
+      - name: Build frontend
+        working-directory: mail-vue
+        run: pnpm run build
+
+      - name: Install Worker dependencies
+        working-directory: mail-worker
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate Worker bundle (dry run only)
+        working-directory: mail-worker
+        run: pnpm exec wrangler deploy --dry-run --config wrangler.toml

@@ -79,7 +79,7 @@ jobs:
             echo "❌ ADMIN variable cannot be empty."
             exit 1
           fi
-          
+
           if [ -z "$NAME" ]; then
             echo "❌ NAME variable cannot be empty."
             exit 1
@@ -94,7 +94,7 @@ jobs:
             echo "❌ KV_NAMESPACE_ID is required. Refusing to create another KV namespace."
             exit 1
           fi
-
+          
           if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "❌ CLOUDFLARE_ACCOUNT_ID variable cannot be empty."
             exit 1
