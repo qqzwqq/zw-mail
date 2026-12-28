@@ -52,6 +52,7 @@ const settingService = {
 
 	async syncAdmin(c, setting) {
 		if (this.adminCacheMatches(c.env, setting)) return false;
+		await userService.migrateAdminEmail(c);
 		setting.admin = c.env.admin && c.env.password ? await userService.initAdmin(c) : undefined;
 		return true;
 	},
